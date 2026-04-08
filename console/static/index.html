@@ -68,6 +68,15 @@
       gap: 1rem;
     }
 
+    .breadcrumb {
+      font-family: 'Inter', sans-serif;
+      font-size: 0.75rem;
+      color: var(--grey-400);
+      text-decoration: none;
+      transition: opacity 0.2s, color 0.2s;
+    }
+    .breadcrumb:hover { opacity: 1; color: var(--red); }
+
     header h1 {
       font-size: 0.9rem;
       font-weight: 600;
@@ -398,13 +407,666 @@
       #result-col { height: 60vh; }
       #terminal-wrap { margin: 0.75rem; }
     }
+
+    /* ═══════════════════════════════════════════════════════════════
+       INTRO OVERLAY — five slides introducing FortiWeb WAF concepts
+       before the user interacts with the live demo console.
+       ═══════════════════════════════════════════════════════════════ */
+
+    #intro-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 2000;
+      background: #111113;
+      display: flex;
+      flex-direction: column;
+    }
+    #intro-overlay.hidden { display: none; }
+
+    #intro-slides {
+      flex: 1;
+      position: relative;
+      overflow: hidden;
+      min-height: 0;
+    }
+
+    .intro-slide {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: stretch;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.4s ease;
+    }
+    .intro-slide.active {
+      opacity: 1;
+      pointer-events: all;
+    }
+
+    /* Two-column layout: text left, diagram right */
+    .slide-text-col {
+      width: 340px;
+      flex-shrink: 0;
+      padding: 2.5rem 2rem 2rem 3rem;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      border-right: 1px solid rgba(255,255,255,0.08);
+    }
+    .slide-diagram-col {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1.5rem 2.5rem;
+    }
+    .slide-diagram-col svg {
+      width: 100%;
+      height: auto;
+      max-height: calc(100vh - 200px);
+    }
+
+    /* Slide text styles */
+    .slide-number {
+      font-family: 'Space Mono', monospace;
+      font-size: 0.6rem;
+      letter-spacing: 0.3em;
+      color: var(--grey-400);
+      text-transform: uppercase;
+      margin-bottom: 0.9rem;
+    }
+    .slide-headline {
+      font-family: 'Inter', sans-serif;
+      font-weight: 700;
+      font-size: 2rem;
+      color: #e4e4e7;
+      line-height: 1.0;
+      margin-bottom: 1.2rem;
+      letter-spacing: 0.04em;
+    }
+    .slide-body {
+      font-family: 'Inter', sans-serif;
+      font-weight: 300;
+      font-size: 1.1rem;
+      line-height: 1.85;
+      color: var(--grey-400);
+    }
+
+    /* Navigation bar */
+    #intro-nav {
+      height: 58px;
+      border-top: 1px solid rgba(255,255,255,0.1);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 3rem;
+      background: #18181b;
+      flex-shrink: 0;
+    }
+    #intro-skip {
+      font-family: 'Space Mono', monospace;
+      font-size: 0.68rem;
+      color: var(--grey-400);
+      background: none;
+      border: none;
+      cursor: pointer;
+      letter-spacing: 0.1em;
+      transition: color 0.2s;
+      padding: 0.4rem 0;
+    }
+    #intro-skip:hover { color: #e4e4e7; }
+
+    #intro-dots { display: flex; gap: 8px; align-items: center; }
+    .intro-dot {
+      width: 7px; height: 7px;
+      border-radius: 50%;
+      background: var(--grey-400);
+      opacity: 0.35;
+      transition: opacity 0.25s, background 0.25s;
+    }
+    .intro-dot.active { background: var(--red); opacity: 1; }
+
+    #intro-next {
+      font-family: 'Space Mono', monospace;
+      font-size: 0.72rem;
+      letter-spacing: 0.08em;
+      color: #fff;
+      background: var(--red);
+      border: none;
+      cursor: pointer;
+      padding: 0.55rem 1.5rem;
+      border-radius: 3px;
+      font-weight: 700;
+      transition: background 0.2s;
+    }
+    #intro-next:hover { background: var(--red-dark); }
+
+    /* Stagger reveal animation */
+    .intro-el {
+      opacity: 0;
+      transition: opacity 0.4s ease;
+    }
+    .intro-el.vis { opacity: 1; }
+
+    /* Deploy group drop-in (Slide 2) */
+    .deploy-group {
+      transform: translateY(-20px);
+      opacity: 0;
+      transition: transform 0.8s cubic-bezier(0.4,0,0.2,1), opacity 0.65s ease;
+    }
+    .deploy-group.in { transform: translateY(0); opacity: 1; }
+
+    /* Attacker / secondary phase fade-in */
+    .atk-el {
+      opacity: 0;
+      transition: opacity 0.5s ease;
+    }
+    .atk-el.vis { opacity: 1; }
+
+    /* Flow animations (Slide 5) */
+    .flow-ok, .flow-block {
+      opacity: 0;
+      transition: opacity 0.5s ease;
+    }
+    .flow-ok.vis, .flow-block.vis { opacity: 1; }
+
+    .block-badge {
+      opacity: 0;
+      transition: opacity 0.4s ease;
+    }
+    .block-badge.vis { opacity: 1; }
+
+    @keyframes blockPulse {
+      0%, 100% { stroke: #e03131; stroke-width: 2; }
+      50%      { stroke: #ff5555; stroke-width: 3.5; }
+    }
+    .block-pulse { animation: blockPulse 1.2s ease-in-out infinite; }
+
+    /* Flow line animations */
+    @keyframes flowDash {
+      0%   { stroke-dashoffset: 20; }
+      100% { stroke-dashoffset: 0; }
+    }
+    .flow-line-ok    { stroke-dasharray: 6 3; animation: flowDash 1.5s linear infinite; }
+    .flow-line-block { stroke-dasharray: 6 3; animation: flowDash 1.5s linear infinite; }
+
   </style>
 </head>
 <body>
 
+<!-- ═══════════════════════════════════════════════════════════════
+     INTRO OVERLAY — five slides introducing FortiWeb WAF concepts
+     before the user interacts with the live demo console.
+     Dismissed via "Enter demo" or "Skip intro".
+     ═══════════════════════════════════════════════════════════════ -->
+<div id="intro-overlay">
+
+  <div id="intro-slides">
+
+    <!-- ──────────────────────────────────────────────
+         SLIDE 1 — What is a WAF?
+         Horizontal flow: Internet → WAF → Web App → Database
+         Threat labels appear above the WAF.
+         ────────────────────────────────────────────── -->
+    <div id="islide-1" class="intro-slide active">
+      <div class="slide-text-col">
+        <div class="slide-number">01 / 05</div>
+        <div class="slide-headline">What is a WAF?</div>
+        <div class="slide-body">A Web Application Firewall sits between your users and your web applications. It inspects every HTTP request, looking for attacks like SQL injection, cross-site scripting, and path traversal. Unlike a network firewall that filters by IP and port, a WAF understands the application layer &mdash; blocking malicious payloads hidden inside legitimate-looking traffic.</div>
+      </div>
+      <div class="slide-diagram-col">
+        <svg viewBox="0 0 760 280" xmlns="http://www.w3.org/2000/svg">
+
+          <!-- Connection lines -->
+          <line class="intro-el" x1="168" y1="150" x2="238" y2="150" stroke="#2a2a2e" stroke-width="1.5"/>
+          <line class="intro-el" x1="448" y1="150" x2="508" y2="150" stroke="#2a2a2e" stroke-width="1.5"/>
+          <line class="intro-el" x1="638" y1="150" x2="640" y2="150" stroke="#2a2a2e" stroke-width="1.5"/>
+
+          <!-- Arrow markers -->
+          <defs>
+            <marker id="arr-grey" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto">
+              <polygon points="0 0, 8 3, 0 6" fill="#555"/>
+            </marker>
+          </defs>
+
+          <!-- Flow arrows -->
+          <line class="intro-el" x1="168" y1="150" x2="232" y2="150" stroke="#555" stroke-width="1.2" marker-end="url(#arr-grey)"/>
+          <line class="intro-el" x1="448" y1="150" x2="502" y2="150" stroke="#555" stroke-width="1.2" marker-end="url(#arr-grey)"/>
+          <line class="intro-el" x1="638" y1="150" x2="650" y2="150" stroke="#555" stroke-width="1.2" marker-end="url(#arr-grey)"/>
+
+          <!-- Internet / Users -->
+          <g class="intro-el">
+            <rect x="38" y="124" width="130" height="52" rx="6" fill="#1a1a1e" stroke="#a1a1aa" stroke-width="1.5"/>
+            <text x="103" y="146" font-family="Inter, sans-serif" font-weight="700" font-size="14" fill="#e4e4e7" text-anchor="middle">Internet</text>
+            <text x="103" y="163" font-family="Space Mono, monospace" font-size="8" fill="#a1a1aa" text-anchor="middle">Users &amp; Traffic</text>
+          </g>
+
+          <!-- WAF (prominent, larger) -->
+          <g class="intro-el">
+            <rect x="238" y="112" width="210" height="76" rx="6" fill="#200e0e" stroke="#c92a2a" stroke-width="2"/>
+            <text x="343" y="145" font-family="Inter, sans-serif" font-weight="700" font-size="18" fill="#ffc9c9" text-anchor="middle">WAF</text>
+            <text x="343" y="166" font-family="Space Mono, monospace" font-size="8" fill="#e88" text-anchor="middle">Inspect &amp; Filter</text>
+          </g>
+
+          <!-- Web Application -->
+          <g class="intro-el">
+            <rect x="508" y="124" width="130" height="52" rx="6" fill="#0d1a12" stroke="#2f9e44" stroke-width="1.5"/>
+            <text x="573" y="146" font-family="Inter, sans-serif" font-weight="700" font-size="13" fill="#b2f2bb" text-anchor="middle">Web App</text>
+            <text x="573" y="163" font-family="Space Mono, monospace" font-size="8" fill="#5a9a60" text-anchor="middle">Application</text>
+          </g>
+
+          <!-- Database -->
+          <g class="intro-el">
+            <rect x="656" y="124" width="80" height="52" rx="6" fill="#0d1a2e" stroke="#1971c2" stroke-width="1.5"/>
+            <text x="696" y="146" font-family="Inter, sans-serif" font-weight="700" font-size="12" fill="#a5d8ff" text-anchor="middle">DB</text>
+            <text x="696" y="163" font-family="Space Mono, monospace" font-size="8" fill="#4a80c0" text-anchor="middle">Data</text>
+          </g>
+
+          <!-- Threat labels above WAF -->
+          <g class="intro-el">
+            <rect x="248" y="48" width="56" height="26" rx="4" fill="#2a0808" stroke="#e03131" stroke-width="1"/>
+            <text x="276" y="65" font-family="Space Mono, monospace" font-weight="700" font-size="10" fill="#ff8787" text-anchor="middle">SQLi</text>
+            <line x1="276" y1="74" x2="300" y2="112" stroke="#e03131" stroke-width="1" stroke-dasharray="3,2"/>
+          </g>
+          <g class="intro-el">
+            <rect x="318" y="36" width="50" height="26" rx="4" fill="#2a0808" stroke="#e03131" stroke-width="1"/>
+            <text x="343" y="53" font-family="Space Mono, monospace" font-weight="700" font-size="10" fill="#ff8787" text-anchor="middle">XSS</text>
+            <line x1="343" y1="62" x2="343" y2="112" stroke="#e03131" stroke-width="1" stroke-dasharray="3,2"/>
+          </g>
+          <g class="intro-el">
+            <rect x="382" y="48" width="56" height="26" rx="4" fill="#2a0808" stroke="#e03131" stroke-width="1"/>
+            <text x="410" y="65" font-family="Space Mono, monospace" font-weight="700" font-size="10" fill="#ff8787" text-anchor="middle">LFI</text>
+            <line x1="410" y1="74" x2="390" y2="112" stroke="#e03131" stroke-width="1" stroke-dasharray="3,2"/>
+          </g>
+
+          <!-- Red X marks on threats -->
+          <g class="intro-el">
+            <text x="276" y="95" font-family="Inter, sans-serif" font-weight="700" font-size="14" fill="#e03131" text-anchor="middle">&times;</text>
+          </g>
+          <g class="intro-el">
+            <text x="343" y="95" font-family="Inter, sans-serif" font-weight="700" font-size="14" fill="#e03131" text-anchor="middle">&times;</text>
+          </g>
+          <g class="intro-el">
+            <text x="410" y="95" font-family="Inter, sans-serif" font-weight="700" font-size="14" fill="#e03131" text-anchor="middle">&times;</text>
+          </g>
+
+          <!-- Label below -->
+          <g class="intro-el">
+            <text x="343" y="226" font-family="Space Mono, monospace" font-size="8" fill="#a1a1aa" opacity="0.6" text-anchor="middle">LAYER 7 PROTECTION &mdash; HTTP REQUEST INSPECTION</text>
+          </g>
+
+        </svg>
+      </div>
+    </div><!-- /islide-1 -->
+
+
+    <!-- ──────────────────────────────────────────────
+         SLIDE 2 — FortiWeb
+         Central node with four deployment form factors.
+         ────────────────────────────────────────────── -->
+    <div id="islide-2" class="intro-slide">
+      <div class="slide-text-col">
+        <div class="slide-number">02 / 05</div>
+        <div class="slide-headline">FortiWeb</div>
+        <div class="slide-body">Fortinet&rsquo;s FortiWeb is a dedicated WAF that protects web applications, APIs, and now MCP endpoints. It deploys as hardware appliances, virtual machines, cloud instances, or containers &mdash; meeting you wherever your applications run. Machine-learning-based detection adapts to your traffic patterns, reducing false positives while catching zero-day attacks.</div>
+      </div>
+      <div class="slide-diagram-col">
+        <svg viewBox="0 0 760 360" xmlns="http://www.w3.org/2000/svg">
+
+          <!-- Central FortiWeb node (static, always visible) -->
+          <rect x="280" y="140" width="200" height="80" rx="6" fill="#200e0e" stroke="#c92a2a" stroke-width="2"/>
+          <text x="380" y="172" font-family="Inter, sans-serif" font-weight="700" font-size="20" fill="#ffc9c9" text-anchor="middle">FortiWeb</text>
+          <text x="380" y="196" font-family="Space Mono, monospace" font-size="8" fill="#e88" text-anchor="middle">Web Application Firewall</text>
+
+          <!-- Dashed connector lines (static) -->
+          <line x1="280" y1="170" x2="190" y2="90" stroke="#2a2a2e" stroke-width="1" stroke-dasharray="4,3"/>
+          <line x1="480" y1="170" x2="570" y2="90" stroke="#2a2a2e" stroke-width="1" stroke-dasharray="4,3"/>
+          <line x1="280" y1="190" x2="190" y2="280" stroke="#2a2a2e" stroke-width="1" stroke-dasharray="4,3"/>
+          <line x1="480" y1="190" x2="570" y2="280" stroke="#2a2a2e" stroke-width="1" stroke-dasharray="4,3"/>
+
+          <!-- Hardware (top-left) -->
+          <g class="deploy-group">
+            <rect x="60" y="54" width="130" height="52" rx="6" fill="#1a1008" stroke="#e8590c" stroke-width="1.5"/>
+            <text x="125" y="76" font-family="Inter, sans-serif" font-weight="700" font-size="13" fill="#ffa94d" text-anchor="middle">Hardware</text>
+            <text x="125" y="93" font-family="Space Mono, monospace" font-size="7" fill="#c06020" text-anchor="middle">Appliance</text>
+          </g>
+
+          <!-- Virtual Machine (top-right) -->
+          <g class="deploy-group">
+            <rect x="570" y="54" width="130" height="52" rx="6" fill="#0d1a2e" stroke="#1971c2" stroke-width="1.5"/>
+            <text x="635" y="76" font-family="Inter, sans-serif" font-weight="700" font-size="13" fill="#a5d8ff" text-anchor="middle">Virtual</text>
+            <text x="635" y="93" font-family="Space Mono, monospace" font-size="7" fill="#4a80c0" text-anchor="middle">VMware / KVM</text>
+          </g>
+
+          <!-- Cloud (bottom-left) -->
+          <g class="deploy-group">
+            <rect x="60" y="254" width="130" height="52" rx="6" fill="#0d1a12" stroke="#2f9e44" stroke-width="1.5"/>
+            <text x="125" y="276" font-family="Inter, sans-serif" font-weight="700" font-size="13" fill="#b2f2bb" text-anchor="middle">Cloud</text>
+            <text x="125" y="293" font-family="Space Mono, monospace" font-size="7" fill="#5a9a60" text-anchor="middle">AWS / Azure / GCP</text>
+          </g>
+
+          <!-- Container (bottom-right) -->
+          <g class="deploy-group">
+            <rect x="570" y="254" width="130" height="52" rx="6" fill="#120d20" stroke="#7048e8" stroke-width="1.5"/>
+            <text x="635" y="276" font-family="Inter, sans-serif" font-weight="700" font-size="13" fill="#b197fc" text-anchor="middle">Container</text>
+            <text x="635" y="293" font-family="Space Mono, monospace" font-size="7" fill="#6040a0" text-anchor="middle">Kubernetes</text>
+          </g>
+
+        </svg>
+      </div>
+    </div><!-- /islide-2 -->
+
+
+    <!-- ──────────────────────────────────────────────
+         SLIDE 3 — AI, APIs & MCP
+         AI Agent → protocols → FortiWeb → Tools
+         ────────────────────────────────────────────── -->
+    <div id="islide-3" class="intro-slide">
+      <div class="slide-text-col">
+        <div class="slide-number">03 / 05</div>
+        <div class="slide-headline">AI, APIs &amp; MCP</div>
+        <div class="slide-body">The rise of AI agents has created a new class of web traffic. Model Context Protocol lets AI models call external tools over HTTP &mdash; but every tool call is an API request that could carry an attack payload. Path traversals, SQL injections, and command injections can all be smuggled inside MCP tool arguments. The WAF must now protect not just web pages, but the machine-to-machine interfaces that power AI.</div>
+      </div>
+      <div class="slide-diagram-col">
+        <svg viewBox="0 0 760 300" xmlns="http://www.w3.org/2000/svg">
+
+          <!-- AI Agent (left) -->
+          <g class="intro-el">
+            <rect x="30" y="110" width="140" height="60" rx="6" fill="#0d1a2e" stroke="#1971c2" stroke-width="1.5"/>
+            <text x="100" y="136" font-family="Inter, sans-serif" font-weight="700" font-size="15" fill="#a5d8ff" text-anchor="middle">AI Agent</text>
+            <text x="100" y="155" font-family="Space Mono, monospace" font-size="8" fill="#4a80c0" text-anchor="middle">Claude / GPT / etc.</text>
+          </g>
+
+          <!-- Connector from AI Agent to protocol stack -->
+          <line class="intro-el" x1="170" y1="140" x2="218" y2="140" stroke="#555" stroke-width="1.2" marker-end="url(#arr-grey)"/>
+
+          <!-- Protocol labels (stagger in) -->
+          <g class="intro-el">
+            <rect x="224" y="72" width="120" height="30" rx="4" fill="#1a1a1e" stroke="#a1a1aa" stroke-width="1"/>
+            <text x="284" y="92" font-family="Space Mono, monospace" font-weight="700" font-size="10" fill="#e4e4e7" text-anchor="middle">REST API</text>
+          </g>
+          <g class="intro-el">
+            <rect x="224" y="114" width="120" height="30" rx="4" fill="#1a1a1e" stroke="#a1a1aa" stroke-width="1"/>
+            <text x="284" y="134" font-family="Space Mono, monospace" font-weight="700" font-size="10" fill="#e4e4e7" text-anchor="middle">GraphQL</text>
+          </g>
+          <g class="intro-el">
+            <rect x="224" y="156" width="120" height="30" rx="4" fill="#1a140a" stroke="#f59f00" stroke-width="1.2"/>
+            <text x="284" y="176" font-family="Space Mono, monospace" font-weight="700" font-size="10" fill="#ffec99" text-anchor="middle">MCP</text>
+          </g>
+
+          <!-- Attack Surface bracket -->
+          <g class="intro-el">
+            <line x1="210" y1="68" x2="210" y2="192" stroke="#e03131" stroke-width="1.2" stroke-dasharray="4,3"/>
+            <line x1="210" y1="68" x2="218" y2="68" stroke="#e03131" stroke-width="1.2"/>
+            <line x1="210" y1="192" x2="218" y2="192" stroke="#e03131" stroke-width="1.2"/>
+            <text x="206" y="135" font-family="Space Mono, monospace" font-size="7" fill="#e03131" text-anchor="end" transform="rotate(-90 206 135)">ATTACK SURFACE</text>
+          </g>
+
+          <!-- Connector from protocols to FortiWeb -->
+          <line class="atk-el" x1="344" y1="140" x2="398" y2="140" stroke="#555" stroke-width="1.2" marker-end="url(#arr-grey)"/>
+
+          <!-- FortiWeb (gatekeeper) -->
+          <g class="atk-el">
+            <rect x="404" y="104" width="160" height="72" rx="6" fill="#200e0e" stroke="#c92a2a" stroke-width="2"/>
+            <text x="484" y="135" font-family="Inter, sans-serif" font-weight="700" font-size="16" fill="#ffc9c9" text-anchor="middle">FortiWeb</text>
+            <text x="484" y="157" font-family="Space Mono, monospace" font-size="8" fill="#e88" text-anchor="middle">API Protection</text>
+          </g>
+
+          <!-- Connector from FortiWeb to Tools -->
+          <line class="atk-el" x1="564" y1="140" x2="608" y2="140" stroke="#555" stroke-width="1.2" marker-end="url(#arr-grey)"/>
+
+          <!-- Tools (right) -->
+          <g class="atk-el">
+            <rect x="614" y="80" width="120" height="120" rx="6" fill="#0d1a12" stroke="#2f9e44" stroke-width="1.5"/>
+            <text x="674" y="106" font-family="Inter, sans-serif" font-weight="700" font-size="14" fill="#b2f2bb" text-anchor="middle">Tools</text>
+            <text x="674" y="128" font-family="Space Mono, monospace" font-size="8" fill="#5a9a60" text-anchor="middle">filesystem</text>
+            <text x="674" y="143" font-family="Space Mono, monospace" font-size="8" fill="#5a9a60" text-anchor="middle">database</text>
+            <text x="674" y="158" font-family="Space Mono, monospace" font-size="8" fill="#5a9a60" text-anchor="middle">fetch</text>
+            <text x="674" y="173" font-family="Space Mono, monospace" font-size="8" fill="#5a9a60" text-anchor="middle">shell</text>
+          </g>
+
+        </svg>
+      </div>
+    </div><!-- /islide-3 -->
+
+
+    <!-- ──────────────────────────────────────────────
+         SLIDE 4 — Demo Topology
+         Client → FortiGate → FortiWeb → MCP Server → Tools
+         ────────────────────────────────────────────── -->
+    <div id="islide-4" class="intro-slide">
+      <div class="slide-text-col">
+        <div class="slide-number">04 / 05</div>
+        <div class="slide-headline">Demo Topology</div>
+        <div class="slide-body">This is the live environment you are about to interact with. Your requests travel from this browser through a FortiGate firewall, into FortiWeb operating as a reverse proxy, and onward to the MCP server. FortiWeb inspects every tool call in real time &mdash; deciding whether to allow or block.</div>
+      </div>
+      <div class="slide-diagram-col">
+        <svg viewBox="0 0 760 320" xmlns="http://www.w3.org/2000/svg">
+
+          <!-- Arrow markers -->
+          <defs>
+            <marker id="arr-dim" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto">
+              <polygon points="0 0, 8 3, 0 6" fill="#555"/>
+            </marker>
+          </defs>
+
+          <!-- Flow arrows -->
+          <line class="intro-el" x1="140" y1="100" x2="194" y2="100" stroke="#555" stroke-width="1.2" marker-end="url(#arr-dim)"/>
+          <line class="intro-el" x1="340" y1="100" x2="388" y2="100" stroke="#555" stroke-width="1.2" marker-end="url(#arr-dim)"/>
+          <line class="intro-el" x1="586" y1="100" x2="628" y2="100" stroke="#555" stroke-width="1.2" marker-end="url(#arr-dim)"/>
+
+          <!-- Protocol labels on arrows -->
+          <g class="intro-el">
+            <text x="167" y="90" font-family="Space Mono, monospace" font-size="7" fill="#a1a1aa" text-anchor="middle">HTTPS</text>
+          </g>
+          <g class="intro-el">
+            <text x="364" y="90" font-family="Space Mono, monospace" font-size="7" fill="#a1a1aa" text-anchor="middle">Proxy</text>
+          </g>
+          <g class="intro-el">
+            <text x="607" y="90" font-family="Space Mono, monospace" font-size="7" fill="#a1a1aa" text-anchor="middle">HTTP</text>
+          </g>
+
+          <!-- Client -->
+          <g class="intro-el">
+            <rect x="20" y="74" width="120" height="52" rx="6" fill="#0d1a2e" stroke="#1971c2" stroke-width="1.5"/>
+            <text x="80" y="96" font-family="Inter, sans-serif" font-weight="700" font-size="13" fill="#a5d8ff" text-anchor="middle">Client</text>
+            <text x="80" y="113" font-family="Space Mono, monospace" font-size="7" fill="#4a80c0" text-anchor="middle">Browser</text>
+          </g>
+
+          <!-- FortiGate -->
+          <g class="intro-el">
+            <rect x="200" y="74" width="140" height="52" rx="6" fill="#200e0e" stroke="#c92a2a" stroke-width="1.5"/>
+            <text x="270" y="96" font-family="Inter, sans-serif" font-weight="700" font-size="13" fill="#ffc9c9" text-anchor="middle">FortiGate</text>
+            <text x="270" y="113" font-family="Space Mono, monospace" font-size="7" fill="#e88" text-anchor="middle">Next-Gen Firewall</text>
+          </g>
+
+          <!-- FortiWeb (prominent, with inspection boundary) -->
+          <g class="intro-el">
+            <rect x="394" y="64" width="192" height="72" rx="6" fill="#200e0e" stroke="#c92a2a" stroke-width="2"/>
+            <text x="490" y="94" font-family="Inter, sans-serif" font-weight="700" font-size="16" fill="#ffc9c9" text-anchor="middle">FortiWeb</text>
+            <text x="490" y="116" font-family="Space Mono, monospace" font-size="8" fill="#e88" text-anchor="middle">Reverse Proxy &middot; WAF</text>
+          </g>
+
+          <!-- Inspection point boundary (appears last) -->
+          <g class="intro-el">
+            <rect x="384" y="50" width="212" height="100" rx="8" fill="none" stroke="#e03131" stroke-width="1.2" stroke-dasharray="5,3" opacity="0.7"/>
+            <text x="490" y="44" font-family="Space Mono, monospace" font-size="7" fill="#e03131" opacity="0.8" text-anchor="middle">INSPECTION POINT</text>
+          </g>
+
+          <!-- MCP Server -->
+          <g class="intro-el">
+            <rect x="634" y="74" width="110" height="52" rx="6" fill="#0d1a12" stroke="#2f9e44" stroke-width="1.5"/>
+            <text x="689" y="96" font-family="Inter, sans-serif" font-weight="700" font-size="13" fill="#b2f2bb" text-anchor="middle">MCP Server</text>
+            <text x="689" y="113" font-family="Space Mono, monospace" font-size="7" fill="#5a9a60" text-anchor="middle">SSE / JSON-RPC</text>
+          </g>
+
+          <!-- Tool branches below MCP Server -->
+          <line class="intro-el" x1="659" y1="126" x2="620" y2="188" stroke="#2a2a2e" stroke-width="1.2"/>
+          <line class="intro-el" x1="673" y1="126" x2="660" y2="188" stroke="#2a2a2e" stroke-width="1.2"/>
+          <line class="intro-el" x1="705" y1="126" x2="710" y2="188" stroke="#2a2a2e" stroke-width="1.2"/>
+          <line class="intro-el" x1="719" y1="126" x2="750" y2="188" stroke="#2a2a2e" stroke-width="1.2"/>
+
+          <!-- Tool nodes -->
+          <g class="intro-el">
+            <rect x="584" y="188" width="70" height="36" rx="4" fill="#0d1a12" stroke="#2f9e44" stroke-width="1"/>
+            <text x="619" y="210" font-family="Space Mono, monospace" font-weight="700" font-size="9" fill="#b2f2bb" text-anchor="middle">time</text>
+          </g>
+          <g class="intro-el">
+            <rect x="624" y="232" width="70" height="36" rx="4" fill="#0d1a12" stroke="#2f9e44" stroke-width="1"/>
+            <text x="659" y="254" font-family="Space Mono, monospace" font-weight="700" font-size="9" fill="#b2f2bb" text-anchor="middle">fetch</text>
+          </g>
+          <g class="intro-el">
+            <rect x="676" y="188" width="70" height="36" rx="4" fill="#0d1a12" stroke="#2f9e44" stroke-width="1"/>
+            <text x="711" y="210" font-family="Space Mono, monospace" font-weight="700" font-size="9" fill="#b2f2bb" text-anchor="middle">files</text>
+          </g>
+          <g class="intro-el">
+            <rect x="716" y="232" width="70" height="36" rx="4" fill="#0d1a12" stroke="#2f9e44" stroke-width="1"/>
+            <text x="751" y="254" font-family="Space Mono, monospace" font-weight="700" font-size="9" fill="#b2f2bb" text-anchor="middle">sqlite</text>
+          </g>
+
+        </svg>
+      </div>
+    </div><!-- /islide-4 -->
+
+
+    <!-- ──────────────────────────────────────────────
+         SLIDE 5 — Allow or Block
+         Two flows: allowed (green) and blocked (red).
+         ────────────────────────────────────────────── -->
+    <div id="islide-5" class="intro-slide">
+      <div class="slide-text-col">
+        <div class="slide-number">05 / 05</div>
+        <div class="slide-headline">Allow or Block</div>
+        <div class="slide-body">FortiWeb examines every MCP tool call as it passes through. Legitimate requests reach the MCP server and return a normal response. Malicious payloads &mdash; like path traversals or SQL injections &mdash; are intercepted and blocked before they ever reach the backend. You are about to see both in action.</div>
+      </div>
+      <div class="slide-diagram-col">
+        <svg viewBox="0 0 760 380" xmlns="http://www.w3.org/2000/svg">
+
+          <defs>
+            <marker id="arr-green" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto">
+              <polygon points="0 0, 8 3, 0 6" fill="#2f9e44"/>
+            </marker>
+            <marker id="arr-red" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto">
+              <polygon points="0 0, 8 3, 0 6" fill="#e03131"/>
+            </marker>
+          </defs>
+
+          <!-- ═══ ALLOWED FLOW (top) ═══ -->
+          <g class="flow-ok">
+            <!-- Section label -->
+            <text x="380" y="20" font-family="Space Mono, monospace" font-weight="700" font-size="9" fill="#2f9e44" text-anchor="middle" letter-spacing="0.2em">LEGITIMATE REQUEST</text>
+
+            <!-- Client -->
+            <rect x="30" y="40" width="100" height="44" rx="5" fill="#0d1a2e" stroke="#1971c2" stroke-width="1.5"/>
+            <text x="80" y="58" font-family="Inter, sans-serif" font-weight="700" font-size="12" fill="#a5d8ff" text-anchor="middle">Client</text>
+            <text x="80" y="73" font-family="Space Mono, monospace" font-size="7" fill="#4a80c0" text-anchor="middle">Browser</text>
+
+            <!-- Arrow to FortiWeb -->
+            <line x1="130" y1="62" x2="198" y2="62" stroke="#555" stroke-width="1.2" marker-end="url(#arr-grey)"/>
+
+            <!-- FortiWeb with green check -->
+            <rect x="204" y="36" width="150" height="52" rx="5" fill="#200e0e" stroke="#c92a2a" stroke-width="1.5"/>
+            <text x="279" y="57" font-family="Inter, sans-serif" font-weight="700" font-size="13" fill="#ffc9c9" text-anchor="middle">FortiWeb</text>
+            <text x="279" y="73" font-family="Space Mono, monospace" font-size="8" fill="#e88" text-anchor="middle">WAF</text>
+            <!-- Green checkmark circle -->
+            <circle cx="340" cy="56" r="10" fill="#0a2a10" stroke="#2f9e44" stroke-width="1.5"/>
+            <text x="340" y="61" font-family="Inter, sans-serif" font-weight="700" font-size="14" fill="#51cf66" text-anchor="middle">&#10003;</text>
+
+            <!-- Green arrow to MCP Server -->
+            <line class="flow-line-ok" x1="354" y1="62" x2="428" y2="62" stroke="#2f9e44" stroke-width="1.5" marker-end="url(#arr-green)"/>
+
+            <!-- MCP Server -->
+            <rect x="434" y="40" width="110" height="44" rx="5" fill="#0d1a12" stroke="#2f9e44" stroke-width="1.5"/>
+            <text x="489" y="58" font-family="Inter, sans-serif" font-weight="700" font-size="12" fill="#b2f2bb" text-anchor="middle">MCP Server</text>
+            <text x="489" y="73" font-family="Space Mono, monospace" font-size="7" fill="#5a9a60" text-anchor="middle">Tool Exec</text>
+
+            <!-- Arrow to Tool -->
+            <line x1="544" y1="62" x2="598" y2="62" stroke="#2f9e44" stroke-width="1" marker-end="url(#arr-green)"/>
+
+            <!-- Tool -->
+            <rect x="604" y="44" width="80" height="36" rx="4" fill="#0d1a12" stroke="#2f9e44" stroke-width="1"/>
+            <text x="644" y="66" font-family="Space Mono, monospace" font-weight="700" font-size="9" fill="#b2f2bb" text-anchor="middle">read_file</text>
+
+            <!-- Payload snippet -->
+            <rect x="170" y="98" width="220" height="22" rx="3" fill="#0a140a" stroke="#2f9e44" stroke-width="0.5" opacity="0.6"/>
+            <text x="280" y="113" font-family="Space Mono, monospace" font-size="8" fill="#b2f2bb" text-anchor="middle">path: "status.txt"</text>
+
+            <!-- Response -->
+            <rect x="520" y="98" width="80" height="22" rx="3" fill="#0a2a10" stroke="#2f9e44" stroke-width="0.8"/>
+            <text x="560" y="113" font-family="Space Mono, monospace" font-weight="700" font-size="9" fill="#51cf66" text-anchor="middle">200 OK</text>
+          </g>
+
+          <!-- Divider -->
+          <line x1="30" y1="152" x2="730" y2="152" stroke="#2a2a2e" stroke-width="1" stroke-dasharray="6,4"/>
+
+          <!-- ═══ BLOCKED FLOW (bottom) ═══ -->
+          <g class="flow-block">
+            <!-- Section label -->
+            <text x="380" y="185" font-family="Space Mono, monospace" font-weight="700" font-size="9" fill="#e03131" text-anchor="middle" letter-spacing="0.2em">ATTACK PAYLOAD</text>
+
+            <!-- Client -->
+            <rect x="30" y="204" width="100" height="44" rx="5" fill="#0d1a2e" stroke="#1971c2" stroke-width="1.5"/>
+            <text x="80" y="222" font-family="Inter, sans-serif" font-weight="700" font-size="12" fill="#a5d8ff" text-anchor="middle">Client</text>
+            <text x="80" y="237" font-family="Space Mono, monospace" font-size="7" fill="#4a80c0" text-anchor="middle">Browser</text>
+
+            <!-- Arrow to FortiWeb -->
+            <line x1="130" y1="226" x2="198" y2="226" stroke="#555" stroke-width="1.2" marker-end="url(#arr-grey)"/>
+
+            <!-- FortiWeb with red X -->
+            <rect x="204" y="200" width="150" height="52" rx="5" fill="#200e0e" stroke="#c92a2a" stroke-width="1.5"/>
+            <text x="279" y="221" font-family="Inter, sans-serif" font-weight="700" font-size="13" fill="#ffc9c9" text-anchor="middle">FortiWeb</text>
+            <text x="279" y="237" font-family="Space Mono, monospace" font-size="8" fill="#e88" text-anchor="middle">WAF</text>
+            <!-- Red X circle -->
+            <circle cx="340" cy="220" r="10" fill="#2a0808" stroke="#e03131" stroke-width="1.5"/>
+            <text x="340" y="226" font-family="Inter, sans-serif" font-weight="700" font-size="16" fill="#ff6b6b" text-anchor="middle">&times;</text>
+
+            <!-- Red blocked line (stops at X) -->
+            <line x1="354" y1="226" x2="395" y2="226" stroke="#e03131" stroke-width="1.5" stroke-dasharray="4,3"/>
+            <text x="400" y="222" font-family="Inter, sans-serif" font-weight="700" font-size="18" fill="#e03131">&times;</text>
+
+            <!-- Dimmed MCP Server (unreachable) -->
+            <g opacity="0.2">
+              <rect x="434" y="204" width="110" height="44" rx="5" fill="#0d1a12" stroke="#2f9e44" stroke-width="1.5"/>
+              <text x="489" y="222" font-family="Inter, sans-serif" font-weight="700" font-size="12" fill="#b2f2bb" text-anchor="middle">MCP Server</text>
+              <text x="489" y="237" font-family="Space Mono, monospace" font-size="7" fill="#5a9a60" text-anchor="middle">Unreachable</text>
+            </g>
+
+            <!-- Payload snippet (malicious, highlighted) -->
+            <rect x="140" y="262" width="260" height="22" rx="3" fill="#2a0808" stroke="#e03131" stroke-width="0.8"/>
+            <text x="270" y="277" font-family="Space Mono, monospace" font-size="8" fill="#ff8787" text-anchor="middle">path: "../../etc/passwd"</text>
+          </g>
+
+          <!-- 403 BLOCKED badge (pulses in last) -->
+          <g class="block-badge">
+            <rect x="300" y="300" width="160" height="34" rx="4" fill="#2a0808" stroke="#e03131" stroke-width="1.5" class="block-pulse"/>
+            <text x="380" y="322" font-family="Space Mono, monospace" font-weight="700" font-size="11" fill="#ff6b6b" text-anchor="middle">403 BLOCKED</text>
+          </g>
+
+        </svg>
+      </div>
+    </div><!-- /islide-5 -->
+
+  </div><!-- #intro-slides -->
+
+  <!-- Navigation bar -->
+  <div id="intro-nav">
+    <button id="intro-skip">Skip intro</button>
+    <div id="intro-dots">
+      <span class="intro-dot active"></span>
+      <span class="intro-dot"></span>
+      <span class="intro-dot"></span>
+      <span class="intro-dot"></span>
+      <span class="intro-dot"></span>
+    </div>
+    <button id="intro-next">Next &rarr;</button>
+  </div>
+
+</div><!-- #intro-overlay -->
+
 <header>
+  <a href="../" class="breadcrumb">&larr; Tech</a>
   <h1>FortiWeb WAF Demo &mdash; MCP Attack Console</h1>
-  <span class="fortinet-badge">Fortinet</span>
   <span id="session-status">Connecting&hellip;</span>
   <button id="btn-new-session" onclick="newSession()">New Session</button>
 </header>
@@ -450,6 +1112,143 @@
 
   </div>
 </main>
+
+<!-- ─────────────── Intro Overlay Script ─────────────── -->
+<script>
+(function () {
+  const overlay = document.getElementById('intro-overlay');
+  const nextBtn = document.getElementById('intro-next');
+  const skipBtn = document.getElementById('intro-skip');
+  const dots    = document.querySelectorAll('.intro-dot');
+  const TOTAL   = 5;
+  let   current = 1;
+
+  // Skip if already seen this session
+  if (sessionStorage.getItem('fortiweb_intro_seen') === 'true') {
+    overlay.classList.add('hidden');
+    return;
+  }
+
+  function closeIntro() {
+    overlay.classList.add('hidden');
+    sessionStorage.setItem('fortiweb_intro_seen', 'true');
+  }
+
+  function updateDots(n) {
+    dots.forEach((dot, i) => dot.classList.toggle('active', i === n - 1));
+  }
+
+  // ── Per-slide animations ────────────────────────────────────────────
+
+  function runSlide1() {
+    // Stagger each .intro-el in the SVG into view
+    const els = document.querySelectorAll('#islide-1 .intro-el');
+    els.forEach((el, i) => {
+      setTimeout(() => el.classList.add('vis'), i * 185);
+    });
+  }
+
+  function runSlide2() {
+    // Four deployment form factors drop in, staggered
+    setTimeout(() => {
+      const groups = document.querySelectorAll('#islide-2 .deploy-group');
+      groups.forEach((g, i) => {
+        setTimeout(() => g.classList.add('in'), i * 200);
+      });
+    }, 400);
+  }
+
+  function runSlide3() {
+    // Protocol labels stagger in, then FortiWeb + Tools fade in
+    const els = document.querySelectorAll('#islide-3 .intro-el');
+    els.forEach((el, i) => {
+      setTimeout(() => el.classList.add('vis'), i * 200);
+    });
+    setTimeout(() => {
+      document.querySelectorAll('#islide-3 .atk-el')
+        .forEach(el => el.classList.add('vis'));
+    }, 1200);
+  }
+
+  function runSlide4() {
+    // Stagger all elements left-to-right
+    const els = document.querySelectorAll('#islide-4 .intro-el');
+    els.forEach((el, i) => {
+      setTimeout(() => el.classList.add('vis'), i * 160);
+    });
+  }
+
+  function runSlide5() {
+    // Phase 1: Allowed flow appears
+    setTimeout(() => {
+      document.querySelectorAll('#islide-5 .flow-ok')
+        .forEach(el => el.classList.add('vis'));
+    }, 300);
+    // Phase 2: Blocked flow appears
+    setTimeout(() => {
+      document.querySelectorAll('#islide-5 .flow-block')
+        .forEach(el => el.classList.add('vis'));
+    }, 1100);
+    // Phase 3: 403 BLOCKED badge pulses in
+    setTimeout(() => {
+      const badge = document.querySelector('#islide-5 .block-badge');
+      if (badge) badge.classList.add('vis');
+    }, 1600);
+  }
+
+  const ANIM_MAP = {
+    1: runSlide1,
+    2: runSlide2,
+    3: runSlide3,
+    4: runSlide4,
+    5: runSlide5,
+  };
+
+  // ── Transition to a slide ────────────────────────────────────────────
+  function goToSlide(n) {
+    const prev = document.getElementById(`islide-${current}`);
+    if (prev) prev.classList.remove('active');
+
+    current = n;
+
+    const next = document.getElementById(`islide-${current}`);
+    if (next) next.classList.add('active');
+
+    updateDots(current);
+
+    // Update button label on final slide
+    nextBtn.textContent = current === TOTAL ? 'Enter demo \u2192' : 'Next \u2192';
+
+    // Run the slide's entrance animation
+    if (ANIM_MAP[current]) ANIM_MAP[current]();
+  }
+
+  // ── Event listeners ──────────────────────────────────────────────────
+
+  nextBtn.addEventListener('click', () => {
+    if (current < TOTAL) goToSlide(current + 1);
+    else closeIntro();
+  });
+
+  skipBtn.addEventListener('click', closeIntro);
+
+  // Keyboard: → or Space advances; Escape skips
+  document.addEventListener('keydown', (e) => {
+    if (overlay.classList.contains('hidden')) return;
+    if (e.key === 'ArrowRight' || e.key === ' ') {
+      e.preventDefault();
+      if (current < TOTAL) goToSlide(current + 1);
+      else closeIntro();
+    } else if (e.key === 'Escape') {
+      closeIntro();
+    }
+  });
+
+  // Kick off Slide 1 animation on load
+  setTimeout(runSlide1, 120);
+
+})();
+</script>
 
 <script>
 // ── Scenario definitions ───────────────────────────────────────────────────────
@@ -645,6 +1444,13 @@ async function newSession() {
   statusEl.textContent = 'Connecting\u2026';
   try {
     const resp = await fetch('/api/session', { method: 'POST' });
+    const ct = resp.headers.get('content-type') || '';
+    if (!ct.includes('application/json')) {
+      // Served as a static file without the Flask backend
+      statusEl.className = 'error';
+      statusEl.textContent = 'No backend';
+      return;
+    }
     const data = await resp.json();
     if (data.session_id) {
       statusEl.className = 'ready';
@@ -654,7 +1460,7 @@ async function newSession() {
     }
   } catch (err) {
     statusEl.className = 'error';
-    statusEl.textContent = `Error: ${err.message}`;
+    statusEl.textContent = `No backend`;
   }
 }
 
