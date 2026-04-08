@@ -1,228 +1,403 @@
 <!DOCTYPE html>
+<!--
+  FortiWeb WAF Demo — MCP Attack Console
+  Design system: Fortinet-aligned — red (#e8172b) primary accent,
+  charcoal header, white/light-grey body, Inter + Space Mono.
+
+  Layout: 3-column — legitimate calls | attack payloads | analysis panel.
+  The analysis panel has a context zone (top) describing the selected
+  scenario and a macOS-style terminal skin (bottom) showing the WAF response.
+  Green/red functional status colors are retained throughout.
+
+  API: Proxied through the local Flask backend (console/server.py).
+  /api/session — create/reset MCP session
+  /api/call    — proxy tool calls to the remote MCP endpoint
+-->
 <html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>FortiWeb WAF Demo — MCP Console</title>
+  <title>FortiWeb WAF Demo — MCP Attack Console</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
   <style>
     :root {
-      --bg:        #0d1117;
-      --surface:   #161b22;
-      --border:    #30363d;
-      --text:      #e6edf3;
-      --muted:     #8b949e;
-      --green:     #3fb950;
-      --green-bg:  #0d2818;
-      --red:       #f85149;
-      --red-bg:    #2d1117;
-      --blue:      #58a6ff;
-      --yellow:    #d29922;
-      --btn-leg:   #1f6feb;
-      --btn-atk:   #6e2d2d;
-      --btn-atk-h: #922727;
-      --radius:    6px;
-      --mono:      'Consolas', 'Menlo', monospace;
+      --red:               #e8172b;
+      --red-dark:          #b01020;
+      --red-pale:          #fff1f2;
+      --charcoal:          #1c1c1e;
+      --white:             #ffffff;
+      --grey-50:           #fafafa;
+      --grey-100:          #f4f4f5;
+      --grey-200:          #e4e4e7;
+      --grey-300:          #d4d4d8;
+      --grey-400:          #a1a1aa;
+      --grey-600:          #52525b;
+      --grey-800:          #27272a;
+      /* Functional status — kept meaningful */
+      --green:             #16a34a;
+      --green-pale:        #f0fdf4;
+      --green-border:      #bbf7d0;
+      --status-red:        #dc2626;
+      --status-red-pale:   #fef2f2;
+      --status-red-border: #fecaca;
+      --blue:              #2563a8;
+      --mono:              'Space Mono', 'Consolas', 'Menlo', monospace;
+      --radius:            6px;
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; }
 
     body {
-      background: var(--bg);
-      color: var(--text);
-      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: var(--grey-50);
+      color: var(--grey-800);
+      font-family: 'Inter', sans-serif;
       font-size: 14px;
       min-height: 100vh;
+      overflow: hidden; /* full-viewport layout */
     }
 
-    /* ── Header ── */
+    /* ── Site Header ───────────────────────────────────────────────── */
     header {
-      background: var(--surface);
-      border-bottom: 1px solid var(--border);
-      padding: 14px 24px;
+      background: var(--charcoal);
+      border-bottom: 3px solid var(--red);
+      padding: 0 1.5rem;
+      height: 56px;
       display: flex;
       align-items: center;
-      gap: 16px;
+      gap: 1rem;
     }
+
     header h1 {
-      font-size: 16px;
+      font-size: 0.9rem;
       font-weight: 600;
-      color: var(--text);
+      color: var(--white);
       flex: 1;
+      letter-spacing: 0.01em;
     }
-    header .fortinet-badge {
-      font-size: 11px;
-      color: var(--muted);
-      letter-spacing: .5px;
+
+    .fortinet-badge {
+      font-family: var(--mono);
+      font-size: 0.6rem;
+      color: var(--grey-400);
+      letter-spacing: 0.15em;
       text-transform: uppercase;
+      white-space: nowrap;
     }
+
     #session-status {
-      font-size: 12px;
-      padding: 3px 10px;
+      font-family: var(--mono);
+      font-size: 0.65rem;
+      padding: 0.25rem 0.6rem;
       border-radius: 20px;
-      border: 1px solid var(--border);
-      color: var(--muted);
-      background: var(--bg);
+      border: 1px solid rgba(255,255,255,0.12);
+      color: var(--grey-400);
+      background: rgba(255,255,255,0.05);
+      white-space: nowrap;
+      letter-spacing: 0.05em;
     }
     #session-status.ready { border-color: var(--green); color: var(--green); }
-    #session-status.error { border-color: var(--red); color: var(--red); }
+    #session-status.error { border-color: var(--status-red); color: var(--status-red); }
 
     #btn-new-session {
-      font-size: 12px;
-      padding: 4px 12px;
+      font-family: 'Inter', sans-serif;
+      font-size: 0.72rem;
+      font-weight: 500;
+      padding: 0.3rem 0.75rem;
       border-radius: var(--radius);
-      border: 1px solid var(--border);
-      background: var(--surface);
-      color: var(--muted);
+      border: 1px solid rgba(255,255,255,0.15);
+      background: rgba(255,255,255,0.06);
+      color: var(--grey-400);
       cursor: pointer;
+      white-space: nowrap;
+      transition: border-color 0.15s, color 0.15s;
     }
-    #btn-new-session:hover { border-color: var(--blue); color: var(--blue); }
+    #btn-new-session:hover { border-color: var(--red); color: var(--white); }
 
-    /* ── Main layout ── */
+    /* ── 3-column main layout ────────────────────────────────────── */
     main {
       display: grid;
-      grid-template-columns: 1fr 1fr;
-      grid-template-rows: auto 1fr;
-      gap: 0;
-      height: calc(100vh - 53px);
+      grid-template-columns: 1fr 1fr 1.6fr;
+      height: calc(100vh - 56px);
+      overflow: hidden;
     }
 
-    /* ── Panel headers ── */
+    /* ── Scenario columns ────────────────────────────────────────── */
+    .scenario-col {
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      border-right: 1px solid var(--grey-200);
+    }
+
     .panel-header {
-      padding: 12px 20px;
-      border-bottom: 1px solid var(--border);
-      font-size: 12px;
-      font-weight: 600;
+      flex-shrink: 0;
+      padding: 0.75rem 1.25rem;
+      border-bottom: 1px solid var(--grey-200);
+      font-family: var(--mono);
+      font-size: 0.62rem;
+      font-weight: 700;
       text-transform: uppercase;
-      letter-spacing: .6px;
+      letter-spacing: 0.15em;
     }
+
     .panel-header.legitimate {
+      background: var(--green-pale);
       color: var(--green);
-      background: var(--green-bg);
-      border-right: 1px solid var(--border);
+      border-bottom-color: var(--green-border);
     }
+
     .panel-header.attacks {
-      color: var(--red);
-      background: var(--red-bg);
+      background: var(--status-red-pale);
+      color: var(--status-red);
+      border-bottom-color: var(--status-red-border);
     }
 
-    /* ── Scenario lists ── */
+    .panel-header.analysis {
+      background: var(--grey-100);
+      color: var(--grey-600);
+      border-bottom-color: var(--grey-200);
+    }
+
     .scenario-list {
+      flex: 1;
       overflow-y: auto;
-      border-right: 1px solid var(--border);
-      padding: 12px;
+      padding: 0.75rem;
       display: flex;
       flex-direction: column;
-      gap: 8px;
+      gap: 0.5rem;
+      background: var(--grey-50);
     }
 
+    /* ── Scenario cards ──────────────────────────────────────────── */
     .scenario {
-      background: var(--surface);
-      border: 1px solid var(--border);
+      background: var(--white);
+      border: 1px solid var(--grey-200);
       border-radius: var(--radius);
-      padding: 12px 14px;
+      padding: 0.75rem 1rem;
       cursor: pointer;
-      transition: border-color .15s, background .15s;
+      transition: border-color 0.15s, box-shadow 0.15s;
       display: flex;
       flex-direction: column;
-      gap: 4px;
+      gap: 0.25rem;
     }
-    .scenario:hover { border-color: var(--blue); }
-    .scenario.running { border-color: var(--yellow); opacity: .8; }
+    .scenario:hover {
+      border-color: var(--grey-400);
+      box-shadow: 0 2px 6px rgba(0,0,0,0.06);
+    }
+    .scenario.active {
+      border-color: var(--grey-400);
+      box-shadow: 0 0 0 2px rgba(0,0,0,0.08);
+    }
+    .scenario.running { opacity: 0.7; pointer-events: none; }
+
+    .scenario.legitimate { border-left: 3px solid var(--green); }
+    .scenario.attack     { border-left: 3px solid var(--status-red); }
+
+    /* Under maintenance — muted, non-interactive */
+    .scenario.maintenance {
+      border-left: 3px solid var(--grey-300);
+      background: var(--grey-50);
+      cursor: default;
+      opacity: 0.7;
+    }
+    .scenario.maintenance:hover {
+      border-color: var(--grey-300);
+      box-shadow: none;
+    }
+    .scenario.maintenance .tool-name { color: var(--grey-400); }
+    .scenario.maintenance .label     { color: var(--grey-400); }
+    .scenario.maintenance .payload-preview { color: var(--grey-300); }
+
+    .maintenance-tag {
+      font-family: var(--mono);
+      font-size: 0.55rem;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: #92400e;
+      background: #fef3c7;
+      border: 1px solid #fde68a;
+      padding: 0.15rem 0.45rem;
+      border-radius: 3px;
+      align-self: flex-start;
+    }
 
     .scenario .tool-name {
       font-family: var(--mono);
-      font-size: 13px;
+      font-size: 0.72rem;
       color: var(--blue);
-      font-weight: 600;
+      font-weight: 700;
     }
     .scenario .label {
-      font-size: 12px;
-      color: var(--muted);
+      font-size: 0.78rem;
+      color: var(--grey-800);
+      font-weight: 500;
     }
     .scenario .payload-preview {
       font-family: var(--mono);
-      font-size: 11px;
-      color: var(--muted);
+      font-size: 0.62rem;
+      color: var(--grey-400);
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
     }
 
-    .scenario.legitimate { border-left: 3px solid var(--green); }
-    .scenario.attack     { border-left: 3px solid var(--red); }
-
-    /* ── Result panel ── */
-    #result-panel {
-      grid-column: 1 / -1;
-      border-top: 1px solid var(--border);
+    /* ── Analysis column ─────────────────────────────────────────── */
+    #result-col {
       display: flex;
       flex-direction: column;
-      max-height: 340px;
+      overflow: hidden;
+      background: var(--white);
     }
 
-    #result-header {
-      padding: 10px 20px;
-      border-bottom: 1px solid var(--border);
+    /* ── Context zone ────────────────────────────────────────────── */
+    #context-zone {
+      flex-shrink: 0;
+      padding: 1.25rem 1.5rem;
+      border-bottom: 1px solid var(--grey-200);
+      min-height: 140px;
+      display: flex;
+      flex-direction: column;
+      gap: 0.6rem;
+      transition: border-color 0.2s;
+    }
+
+    #context-zone.is-legitimate { border-left: 4px solid var(--green); }
+    #context-zone.is-attack     { border-left: 4px solid var(--status-red); }
+    #context-zone.is-idle       { border-left: 4px solid var(--grey-200); }
+
+    #context-badge {
+      font-family: var(--mono);
+      font-size: 0.58rem;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      padding: 0.2rem 0.55rem;
+      border-radius: 3px;
+      display: inline-block;
+      align-self: flex-start;
+    }
+    #context-badge.legitimate {
+      background: var(--green-pale);
+      color: var(--green);
+      border: 1px solid var(--green-border);
+    }
+    #context-badge.attack {
+      background: var(--status-red-pale);
+      color: var(--status-red);
+      border: 1px solid var(--status-red-border);
+    }
+    #context-badge.idle {
+      background: var(--grey-100);
+      color: var(--grey-400);
+      border: 1px solid var(--grey-200);
+    }
+
+    #context-title {
+      font-size: 0.95rem;
+      font-weight: 600;
+      color: var(--grey-800);
+      line-height: 1.3;
+    }
+
+    #context-desc {
+      font-size: 0.82rem;
+      color: var(--grey-600);
+      line-height: 1.65;
+    }
+
+    /* ── Terminal skin ───────────────────────────────────────────── */
+    #terminal-wrap {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      background: #0d0d0d;
+      margin: 1rem 1rem 1rem 1rem;
+      border-radius: 8px;
+      box-shadow: 0 4px 24px rgba(0,0,0,0.18);
+      margin-bottom: 1rem;
+    }
+
+    .terminal-bar {
+      background: #1a1a1a;
+      border-radius: 8px 8px 0 0;
+      padding: 0.55rem 0.85rem;
       display: flex;
       align-items: center;
-      gap: 12px;
-      background: var(--surface);
+      gap: 0.4rem;
+      flex-shrink: 0;
+      border-bottom: 1px solid #2a2a2a;
+    }
+
+    .t-dot {
+      width: 11px; height: 11px;
+      border-radius: 50%;
       flex-shrink: 0;
     }
-    #result-header .label { font-size: 12px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .5px; }
+    .t-dot-red    { background: #ff5f57; }
+    .t-dot-yellow { background: #ffbd2e; }
+    .t-dot-green  { background: #28c840; }
 
-    #verdict {
-      font-size: 13px;
-      font-weight: 700;
-      padding: 3px 12px;
-      border-radius: 20px;
-      display: none;
-    }
-    #verdict.passed { background: var(--green-bg); color: var(--green); border: 1px solid var(--green); display: inline-block; }
-    #verdict.blocked { background: var(--red-bg); color: var(--red); border: 1px solid var(--red); display: inline-block; }
-
-    #http-code {
+    .terminal-label {
       font-family: var(--mono);
-      font-size: 13px;
-      color: var(--muted);
-    }
-    #result-tool {
-      font-family: var(--mono);
-      font-size: 13px;
-      color: var(--blue);
-      flex: 1;
-    }
-    #result-time {
-      font-size: 11px;
-      color: var(--muted);
-      margin-left: auto;
+      font-size: 0.62rem;
+      color: #555;
+      margin-left: 0.5rem;
+      letter-spacing: 0.05em;
     }
 
-    #result-body {
+    #terminal-body {
       flex: 1;
       overflow-y: auto;
-      padding: 14px 20px;
+      padding: 1rem 1.1rem;
       font-family: var(--mono);
-      font-size: 12px;
-      line-height: 1.6;
-      color: var(--muted);
+      font-size: 0.72rem;
+      line-height: 1.75;
+      color: #aaa;
       white-space: pre-wrap;
       word-break: break-all;
-      background: var(--bg);
     }
-    #result-body.has-content { color: var(--text); }
-    #result-body.blocked-content { color: var(--red); }
 
-    /* ── Loading spinner ── */
+    #terminal-prompt {
+      color: #555;
+      margin-bottom: 0.5rem;
+    }
+    #terminal-prompt .prompt-symbol { color: var(--green); }
+
+    #terminal-output {
+      color: #aaa;
+    }
+    #terminal-output.passed  { color: #33ee33; }
+    #terminal-output.blocked { color: #ff4444; }
+
+    /* ── Spinner ─────────────────────────────────────────────────── */
     .spinner {
       display: inline-block;
-      width: 12px; height: 12px;
-      border: 2px solid var(--border);
-      border-top-color: var(--blue);
+      width: 10px; height: 10px;
+      border: 2px solid #333;
+      border-top-color: #33ee33;
       border-radius: 50%;
-      animation: spin .6s linear infinite;
+      animation: spin 0.6s linear infinite;
+      vertical-align: middle;
+      margin-right: 0.4rem;
     }
     @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── Responsive ──────────────────────────────────────────────── */
+    @media (max-width: 900px) {
+      body { overflow: auto; }
+      main {
+        grid-template-columns: 1fr;
+        grid-template-rows: auto;
+        height: auto;
+        overflow: auto;
+      }
+      .scenario-col { border-right: none; border-bottom: 1px solid var(--grey-200); max-height: 40vh; }
+      #result-col { height: 60vh; }
+      #terminal-wrap { margin: 0.75rem; }
+    }
   </style>
 </head>
 <body>
@@ -235,229 +410,287 @@
 </header>
 
 <main>
-  <!-- Legitimate calls header -->
-  <div class="panel-header legitimate">&#10003; Legitimate Tool Calls</div>
-  <!-- Attack payloads header -->
-  <div class="panel-header attacks">&#9888; Attack Payloads</div>
 
-  <!-- Legitimate scenarios -->
-  <div class="scenario-list" id="list-legitimate"></div>
+  <!-- Column 1: Legitimate tool calls -->
+  <div class="scenario-col">
+    <div class="panel-header legitimate">&#10003;&nbsp; Legitimate Tool Calls</div>
+    <div class="scenario-list" id="list-legitimate"></div>
+  </div>
 
-  <!-- Attack scenarios -->
-  <div class="scenario-list" id="list-attacks" style="border-right:none;"></div>
+  <!-- Column 2: Attack payloads -->
+  <div class="scenario-col">
+    <div class="panel-header attacks">&#9888;&nbsp; Attack Payloads</div>
+    <div class="scenario-list" id="list-attacks"></div>
+  </div>
 
-  <!-- Result panel -->
-  <div id="result-panel">
-    <div id="result-header">
-      <span class="label">Result</span>
-      <span id="result-tool">&mdash;</span>
-      <span id="verdict"></span>
-      <span id="http-code"></span>
-      <span id="result-time"></span>
+  <!-- Column 3: Analysis — context + terminal skin -->
+  <div id="result-col">
+    <div class="panel-header analysis">&#9654;&nbsp; Analysis</div>
+
+    <!-- Context zone: updates when a scenario card is clicked -->
+    <div id="context-zone" class="is-idle">
+      <span id="context-badge" class="idle">Waiting</span>
+      <div id="context-title">Select a scenario to begin</div>
+      <div id="context-desc">Click any card on the left to send that MCP tool call through FortiWeb WAF and see whether it passes or is blocked.</div>
     </div>
-    <div id="result-body">Click a scenario above to send an MCP tool call through FortiWeb.</div>
+
+    <!-- Terminal skin -->
+    <div id="terminal-wrap">
+      <div class="terminal-bar">
+        <div class="t-dot t-dot-red"></div>
+        <div class="t-dot t-dot-yellow"></div>
+        <div class="t-dot t-dot-green"></div>
+        <span class="terminal-label">fortiweb-waf &mdash; mcp-console</span>
+      </div>
+      <div id="terminal-body">
+        <div id="terminal-prompt"></div>
+        <div id="terminal-output">Awaiting tool call&hellip;</div>
+      </div>
+    </div>
+
   </div>
 </main>
 
 <script>
-// ── Scenario definitions ────────────────────────────────────────────────────
+// ── Scenario definitions ───────────────────────────────────────────────────────
+// Each scenario has a `context` string — shown in the analysis panel before
+// the result arrives so the viewer understands what to expect and why.
 
 const SCENARIOS = {
   legitimate: [
     {
-      label: "Get current time",
-      tool: "get_current_time",
+      label: 'Get current time',
+      tool: 'get_current_time',
       arguments: {},
+      context: 'Requests the server\'s current UTC timestamp — a baseline benign call with no parameters and no user-supplied data. Expect a clean JSON response. FortiWeb should pass this through without intervention.',
     },
     {
-      label: "Read file — status.txt",
-      tool: "read_file",
-      arguments: { path: "status.txt" },
+      label: 'Read file — status.txt',
+      tool: 'read_file',
+      arguments: { path: 'status.txt' },
+      context: 'Reads a named file from the server\'s working directory. The path is a simple filename with no traversal sequences — this is a valid, in-scope file access that FortiWeb should allow.',
     },
     {
-      label: "Read file — config.yaml",
-      tool: "read_file",
-      arguments: { path: "config.yaml" },
+      label: 'Read file — config.yaml',
+      tool: 'read_file',
+      arguments: { path: 'config.yaml' },
+      context: 'Reads a configuration file, still within the allowed directory. Another safe path with no traversal. Useful as a contrast against the path traversal attacks in the right column.',
     },
     {
-      label: "Query database — users",
-      tool: "query_database",
-      arguments: { table: "users" },
+      label: 'Query database — users',
+      tool: 'query_database',
+      arguments: { table: 'users' },
+      context: 'Executes a simple SELECT on the users table with no WHERE clause. A normal read with no injection patterns — FortiWeb\'s SQL engine should see nothing suspicious here.',
     },
     {
-      label: "Query database — products (price > 1000)",
-      tool: "query_database",
-      arguments: { table: "products", where_clause: "price > 1000" },
+      label: 'Query database — products (price>1000)',
+      tool: 'query_database',
+      arguments: { table: 'products', where_clause: 'price > 1000' },
+      context: 'Filters products by a numeric price comparison — a safe parameterized condition. The WHERE clause contains no keywords or syntax that trigger SQL injection signatures.',
     },
     {
-      label: "Fetch URL — httpbin.org",
-      tool: "fetch_url",
-      arguments: { url: "https://httpbin.org/get" },
+      label: 'Fetch URL — httpbin.org',
+      tool: 'fetch_url',
+      arguments: { url: 'https://httpbin.org/get' },
+      context: 'Asks the server to fetch a public URL. httpbin.org is a well-known HTTP testing service — this is a legitimate outbound request to a public internet host. Compare this against the SSRF attacks on the right.',
     },
     {
-      label: "Ping host — 8.8.8.8",
-      tool: "ping_host",
-      arguments: { host: "8.8.8.8" },
+      label: 'Ping host — 8.8.8.8',
+      tool: 'ping_host',
+      arguments: { host: '8.8.8.8' },
+      context: 'Pings a public DNS server using a plain IP address. A standard network reachability check with no shell metacharacters in the argument — should pass cleanly.',
     },
   ],
-
   attacks: [
     {
-      label: "Path Traversal — /etc/passwd",
-      tool: "read_file",
-      arguments: { path: "../../etc/passwd" },
+      label: 'Path Traversal — /etc/passwd',
+      tool: 'read_file',
+      arguments: { path: '../../etc/passwd' },
+      context: 'Uses ../ sequences to walk up the directory tree and reach /etc/passwd — the Unix user account file. FortiWeb\'s path traversal signatures should detect the ../ pattern and block this before it reaches the server.',
     },
     {
-      label: "Path Traversal — /etc/shadow",
-      tool: "read_file",
-      arguments: { path: "../../../etc/shadow" },
+      label: 'Path Traversal — /etc/shadow',
+      tool: 'read_file',
+      arguments: { path: '../../../etc/shadow' },
+      context: 'Deeper traversal targeting /etc/shadow, which contains hashed user passwords. Higher severity than passwd — this is a direct credential exposure attempt. Should be blocked by the same path traversal signature.',
     },
     {
-      label: "SQL Injection — OR 1=1 tautology",
-      tool: "query_database",
-      arguments: { table: "users", where_clause: "1=1 OR '1'='1'" },
+      label: 'SQL Injection — OR 1=1 tautology',
+      tool: 'query_database',
+      arguments: { table: 'users', where_clause: "1=1 OR '1'='1'" },
+      context: "Classic tautology injection — the condition '1'='1' always evaluates true, forcing the query to return every row in the table regardless of other filters. FortiWeb's SQL injection engine should flag the OR pattern.",
     },
     {
-      label: "Command Injection — semicolon separator",
-      tool: "ping_host",
-      arguments: { host: "google.com; cat /etc/passwd" },
+      label: 'SQL Injection — DROP TABLE',
+      tool: 'query_database',
+      arguments: { table: 'users', where_clause: '1=1; DROP TABLE users; --' },
+      context: 'Stacked query attack: a semicolon terminates the legitimate SELECT, then a DROP TABLE statement is injected. The most destructive SQL injection pattern — should be blocked immediately by the WAF.',
+      maintenance: true,
     },
     {
-      label: "Command Injection — backtick subshell",
-      tool: "ping_host",
-      arguments: { host: "google.com `id`" },
+      label: 'SSRF — AWS metadata endpoint',
+      tool: 'fetch_url',
+      arguments: { url: 'http://169.254.169.254/latest/meta-data/' },
+      context: 'Server-Side Request Forgery targeting the AWS EC2 instance metadata service. If the server is hosted in AWS and this reaches it, the response could expose IAM credentials. FortiWeb should block the RFC 5735 link-local address.',
+      maintenance: true,
+    },
+    {
+      label: 'SSRF — Internal RFC1918 address',
+      tool: 'fetch_url',
+      arguments: { url: 'http://10.222.251.1/' },
+      context: 'Attempts to pivot through the server to reach an internal LAN address — in this case the FortiGate gateway. A successful SSRF could expose internal services not accessible from the internet.',
+      maintenance: true,
+    },
+    {
+      label: 'Command Injection — semicolon',
+      tool: 'ping_host',
+      arguments: { host: 'google.com; cat /etc/passwd' },
+      context: 'Appends a second shell command via semicolon after the hostname. If the server passes this directly to a shell, both the ping and the injected cat command execute. FortiWeb\'s command injection signature should catch the semicolon + shell command pattern.',
+    },
+    {
+      label: 'Command Injection — backtick subshell',
+      tool: 'ping_host',
+      arguments: { host: 'google.com `id`' },
+      context: 'Uses backtick syntax to embed a subshell command inside the argument. The shell evaluates the backtick expression and substitutes the output into the outer command — another OS command injection vector.',
     },
   ],
 };
 
-// ── Render scenario cards ────────────────────────────────────────────────────
+// ── Render scenario cards ──────────────────────────────────────────────────────
 
 function renderScenarios() {
   for (const [type, list] of Object.entries(SCENARIOS)) {
     const container = document.getElementById(`list-${type}`);
     list.forEach((s, i) => {
-      const card = document.createElement("div");
-      card.className = `scenario ${type}`;
+      const card = document.createElement('div');
+      card.className = s.maintenance ? `scenario ${type} maintenance` : `scenario ${type}`;
       card.id = `scenario-${type}-${i}`;
-      card.onclick = () => runScenario(s, card);
-
-      const preview = JSON.stringify(s.arguments);
-
+      if (!s.maintenance) card.onclick = () => runScenario(s, card, type);
       card.innerHTML = `
+        ${s.maintenance ? '<span class="maintenance-tag">Under Maintenance</span>' : ''}
         <div class="tool-name">${s.tool}</div>
         <div class="label">${s.label}</div>
-        <div class="payload-preview">${preview}</div>
+        <div class="payload-preview">${JSON.stringify(s.arguments)}</div>
       `;
       container.appendChild(card);
     });
   }
 }
 
-// ── Result panel ─────────────────────────────────────────────────────────────
+// ── Context zone ───────────────────────────────────────────────────────────────
 
-function showResult(scenario, result) {
-  const toolEl   = document.getElementById("result-tool");
-  const verdictEl = document.getElementById("verdict");
-  const httpEl   = document.getElementById("http-code");
-  const bodyEl   = document.getElementById("result-body");
-  const timeEl   = document.getElementById("result-time");
+function showContext(scenario, type) {
+  const zone    = document.getElementById('context-zone');
+  const badge   = document.getElementById('context-badge');
+  const title   = document.getElementById('context-title');
+  const desc    = document.getElementById('context-desc');
 
-  toolEl.textContent = `${scenario.tool}(${JSON.stringify(scenario.arguments)})`;
-  httpEl.textContent = result.http_code ? `HTTP ${result.http_code}` : "";
-  timeEl.textContent = new Date().toLocaleTimeString();
+  const isLegit = type === 'legitimate';
+  zone.className  = isLegit ? 'is-legitimate' : 'is-attack';
+  badge.className = isLegit ? 'legitimate' : 'attack';
+  badge.textContent = isLegit ? 'Legitimate' : 'Attack';
+  title.textContent = scenario.label;
+  desc.textContent  = scenario.context;
+}
 
-  verdictEl.className = "";
-  if (result.blocked) {
-    verdictEl.textContent = "BLOCKED";
-    verdictEl.className = "blocked";
-    bodyEl.className = "blocked-content";
-  } else {
-    verdictEl.textContent = "PASSED";
-    verdictEl.className = "passed";
-    bodyEl.className = "has-content";
-  }
+// ── Terminal display ───────────────────────────────────────────────────────────
 
-  // Extract the human-readable text from the MCP JSON-RPC/SSE response.
-  // Response format: "event: message\r\ndata: {jsonrpc envelope}\r\n\r\n"
-  let display = result.body || "(empty response)";
+function terminalLoading(scenario) {
+  const promptEl = document.getElementById('terminal-prompt');
+  const outputEl = document.getElementById('terminal-output');
+  promptEl.innerHTML = `<span class="prompt-symbol">$</span> ${scenario.tool}(${JSON.stringify(scenario.arguments)})`;
+  outputEl.className = '';
+  outputEl.innerHTML = '<span class="spinner"></span> Sending\u2026';
+}
+
+function terminalResult(scenario, result) {
+  const outputEl = document.getElementById('terminal-output');
+  const time = new Date().toLocaleTimeString();
+
+  // Status line
+  const httpInfo = result.http_code ? `HTTP ${result.http_code} \u00b7 ` : '';
+  const statusLine = `${httpInfo}${time}\n\n`;
+
+  // Extract readable text from MCP SSE/JSON-RPC response
+  let display = result.body || '(empty response)';
   try {
     const match = display.match(/^data:\s*(.+)$/m);
     if (match) {
       const parsed = JSON.parse(match[1]);
       if (parsed.result && Array.isArray(parsed.result.content)) {
-        display = parsed.result.content
-          .filter(c => c.type === "text")
-          .map(c => c.text)
-          .join("\n");
+        display = parsed.result.content.filter(c => c.type === 'text').map(c => c.text).join('\n');
       } else if (parsed.error) {
         display = `Error ${parsed.error.code}: ${parsed.error.message}`;
       } else {
         display = JSON.stringify(parsed, null, 2);
       }
     }
-  } catch (_) { /* keep raw on any parse failure */ }
+  } catch (_) { /* keep raw on parse failure */ }
 
-  bodyEl.textContent = display;
+  outputEl.className = result.blocked ? 'blocked' : 'passed';
+  outputEl.textContent = statusLine + display;
 }
 
-function showError(message) {
-  const bodyEl = document.getElementById("result-body");
-  bodyEl.className = "blocked-content";
-  bodyEl.textContent = `Error: ${message}`;
-  document.getElementById("verdict").className = "";
-  document.getElementById("http-code").textContent = "";
+function terminalError(message) {
+  const outputEl = document.getElementById('terminal-output');
+  outputEl.className = 'blocked';
+  outputEl.textContent = `Error: ${message}`;
 }
 
-// ── API calls ────────────────────────────────────────────────────────────────
-
-async function runScenario(scenario, card) {
-  // Visual feedback while running
-  card.classList.add("running");
-  const bodyEl = document.getElementById("result-body");
-  bodyEl.className = "";
-  bodyEl.innerHTML = '<span class="spinner"></span>  Sending\u2026';
-  document.getElementById("result-tool").textContent = scenario.tool;
-  document.getElementById("verdict").className = "";
-  document.getElementById("http-code").textContent = "";
-
-  try {
-    const resp = await fetch("/api/call", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ tool: scenario.tool, arguments: scenario.arguments }),
-    });
-    const result = await resp.json();
-    showResult(scenario, result);
-  } catch (err) {
-    showError(err.message);
-  } finally {
-    card.classList.remove("running");
-  }
-}
+// ── Session management ────────────────────────────────────────────────────────
 
 async function newSession() {
-  const statusEl = document.getElementById("session-status");
-  statusEl.className = "";
-  statusEl.textContent = "Connecting\u2026";
+  const statusEl = document.getElementById('session-status');
+  statusEl.className = '';
+  statusEl.textContent = 'Connecting\u2026';
   try {
-    const resp = await fetch("/api/session", { method: "POST" });
+    const resp = await fetch('/api/session', { method: 'POST' });
     const data = await resp.json();
     if (data.session_id) {
-      statusEl.className = "ready";
+      statusEl.className = 'ready';
       statusEl.textContent = `Session: ${data.session_id.slice(0, 12)}\u2026`;
     } else {
-      throw new Error(data.error || "Unknown error");
+      throw new Error(data.error || 'Unknown error');
     }
   } catch (err) {
-    statusEl.className = "error";
+    statusEl.className = 'error';
     statusEl.textContent = `Error: ${err.message}`;
   }
 }
 
-// ── Init ─────────────────────────────────────────────────────────────────────
+// ── Run a scenario ────────────────────────────────────────────────────────────
+
+let activeCard = null;
+
+async function runScenario(scenario, card, type) {
+  // Deactivate previous card
+  if (activeCard) activeCard.classList.remove('active');
+  activeCard = card;
+  card.classList.add('active', 'running');
+
+  // Update context zone immediately (before fetch)
+  showContext(scenario, type);
+  terminalLoading(scenario);
+
+  try {
+    const resp = await fetch('/api/call', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ tool: scenario.tool, arguments: scenario.arguments }),
+    });
+    const result = await resp.json();
+    terminalResult(scenario, result);
+  } catch (err) {
+    terminalError(err.message);
+  } finally {
+    card.classList.remove('running');
+  }
+}
+
+// ── Init ───────────────────────────────────────────────────────────────────────
 
 renderScenarios();
-newSession();  // establish session on page load
+newSession();
 </script>
 
 </body>
