@@ -1443,7 +1443,7 @@ async function newSession() {
   statusEl.className = '';
   statusEl.textContent = 'Connecting\u2026';
   try {
-    const resp = await fetch('/api/session', { method: 'POST' });
+    const resp = await fetch('api/session', { method: 'POST' });
     const ct = resp.headers.get('content-type') || '';
     if (!ct.includes('application/json')) {
       // Served as a static file without the Flask backend
@@ -1479,7 +1479,7 @@ async function runScenario(scenario, card, type) {
   terminalLoading(scenario);
 
   try {
-    const resp = await fetch('/api/call', {
+    const resp = await fetch('api/call', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ tool: scenario.tool, arguments: scenario.arguments }),
