@@ -4,7 +4,8 @@
 # of it is pinned, so a rebuild gives the versions that were tested and audited.
 # Made for Python 3.10 (tools: /opt/demo/venv).
 #
-# Install: python -m pip install --no-deps -r requirements.txt
+# Install into a NEW venv: python -m pip install --no-deps -r requirements.txt
+# (over an older fastmcp, one pip call loses files; the script below handles it)
 # On tools: AdminConfigs/pyenv/deploy.sh install mcp-demo (backup + smoke test)
 #
 # To change a version, edit it here and commit. Known leftovers and the reason

@@ -132,7 +132,7 @@ After running `demo_attacks.sh`, check the FortiWeb attack log:
 server/
   mcp_server.py      — FastMCP HTTP server (the vulnerable demo tools)
   setup_demo_db.py   — Seeds the SQLite demo database
-  requirements.txt   — Python dependencies (fastmcp, httpx)
+  requirements.txt   — Python packages, exact versions (Python 3.10)
 
 console/
   server.py          — Local proxy server (serves UI, proxies MCP calls)

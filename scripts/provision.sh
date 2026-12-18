@@ -88,16 +88,6 @@ echo ""
 
 # ── [4/8] Python venv and dependencies ────────────────────────────────────────
 echo "--- [4/8] Setting up Python venv at $VENV ---"
-python3 -m venv "$VENV"
-"$VENV/bin/pip" install --upgrade pip --quiet
-"$VENV/bin/pip" install --quiet fastmcp httpx
-
-echo "FastMCP version installed:"
-"$VENV/bin/pip" show fastmcp | grep Version
-echo ""
-
-# ── [5/8] Copy application files from staging area ────────────────────────────
-echo "--- [5/8] Copying application files from $STAGING ---"
 if [[ ! -d "$STAGING" ]]; then
     echo "ERROR: Staging directory $STAGING not found."
     echo "SCP the repo files to the server first:"
@@ -105,6 +95,19 @@ if [[ ! -d "$STAGING" ]]; then
     echo "  scp -r systemd  user@YOUR_MCP_SERVER_IP:/tmp/mcp-demo-deploy/systemd"
     exit 1
 fi
+# --clear: start empty on a re-run. Upgrading fastmcp 3.1 to 3.4 in place, in one
+# pip call, loses files (its code moved to the new package fastmcp-slim).
+python3 -m venv --clear "$VENV"
+# The exact versions that were tested (pip included). --no-deps: the file lists
+# every package, so pip must not add others.
+"$VENV/bin/python" -m pip install --quiet --no-deps -r "$STAGING/server/requirements.txt"
+
+echo "FastMCP version installed:"
+"$VENV/bin/pip" show fastmcp | grep Version
+echo ""
+
+# ── [5/8] Copy application files from staging area ────────────────────────────
+echo "--- [5/8] Copying application files from $STAGING ---"
 
 cp "$STAGING/server/mcp_server.py"    "$DEMO_DIR/mcp_server.py"
 cp "$STAGING/server/requirements.txt" "$DEMO_DIR/requirements.txt"
